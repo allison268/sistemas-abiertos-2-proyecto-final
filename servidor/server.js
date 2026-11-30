@@ -384,17 +384,43 @@ app.get('/api/tienda/productos', ah(async (req, res) => {
 }));
 
 app.get('/api/tienda/mis-compras', auth, ah(async (req, res) => {
-  const [filas] = await pool.execute(
-    `SELECT p.clave, p.nombre, c.monto, c.metodo, c.referencia,
-            DATE_FORMAT(c.fecha_compra, '%Y-%m-%d %H:%i') AS fecha
-       FROM compras c JOIN productos p ON p.id_producto = c.id_producto
-      WHERE c.id_usuario = ? AND c.estado = 'aprobada'
-      ORDER BY c.id_compra DESC`,
-    [req.user.id]
-  );
+  // Trae también los datos del recibo: número, dólares cobrados y orden de PayPal.
+  // La unión con pagos_paypal es opcional: las compras simuladas no la tienen.
+  let filas;
+  try {
+    [filas] = await pool.execute(
+      `SELECT c.id_compra, p.clave, p.nombre, c.monto, c.metodo, c.referencia,
+              DATE_FORMAT(c.fecha_compra, '%Y-%m-%d %H:%i') AS fecha,
+              pp.monto_usd, pp.id_orden
+         FROM compras c
+         JOIN productos p ON p.id_producto = c.id_producto
+         LEFT JOIN pagos_paypal pp
+                ON pp.referencia = c.referencia AND pp.id_usuario = c.id_usuario
+        WHERE c.id_usuario = ? AND c.estado = 'aprobada'
+        ORDER BY c.id_compra DESC`,
+      [req.user.id]
+    );
+  } catch (e) {
+    if (e.code !== 'ER_NO_SUCH_TABLE') throw e;
+    // La tabla de PayPal todavía no existe: se muestra solo lo básico.
+    [filas] = await pool.execute(
+      `SELECT c.id_compra, p.clave, p.nombre, c.monto, c.metodo, c.referencia,
+              DATE_FORMAT(c.fecha_compra, '%Y-%m-%d %H:%i') AS fecha,
+              NULL AS monto_usd, NULL AS id_orden
+         FROM compras c JOIN productos p ON p.id_producto = c.id_producto
+        WHERE c.id_usuario = ? AND c.estado = 'aprobada'
+        ORDER BY c.id_compra DESC`,
+      [req.user.id]
+    );
+  }
   res.json(filas.map((f) => ({
+    numero: 'MH-' + String(f.id_compra).padStart(6, '0'),
     clave: f.clave, nombre: f.nombre, monto: Number(f.monto),
-    metodo: f.metodo, referencia: f.referencia, fecha: f.fecha,
+    usd: f.monto_usd === null ? null : Number(f.monto_usd),
+    metodo: f.metodo, referencia: f.referencia,
+    orden: f.id_orden || null,
+    comprador: req.user.nombre,
+    fecha: f.fecha,
   })));
 }));
 

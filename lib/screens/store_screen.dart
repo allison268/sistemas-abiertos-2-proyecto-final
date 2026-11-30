@@ -4,6 +4,8 @@ import '../services/api_service.dart';
 import '../services/store_service.dart';
 import '../widgets/ui_kit.dart';
 import 'checkout_screen.dart';
+import 'purchase_history_screen.dart';
+import 'receipt_screen.dart';
 
 IconData storeIcon(String name) {
   switch (name) {
@@ -65,6 +67,18 @@ class _StoreScreenState extends State<StoreScreen> {
     if (done == true) _load();
   }
 
+  Future<void> _openHistory() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const PurchaseHistoryScreen()),
+    );
+  }
+
+  void _openReceipt(Purchase c) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ReceiptScreen(purchase: c)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -77,6 +91,13 @@ class _StoreScreenState extends State<StoreScreen> {
         backgroundColor: AppColors.blue,
         foregroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Historial de pagos',
+            icon: const Icon(Icons.receipt_long_rounded),
+            onPressed: _openHistory,
+          ),
+        ],
       ),
       body: AppBackground(
         child: SafeArea(
@@ -182,52 +203,69 @@ class _StoreScreenState extends State<StoreScreen> {
                 const SizedBox(height: 12),
                 AppCard(
                   child: Column(
-                    children: _purchases.map((c) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.check_circle_rounded,
-                                color: AppColors.success, size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    c.nombre,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.ink,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${c.referencia} · ${c.fecha}',
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      color: AppColors.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Text(
-                              money(c.monto),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.blue,
-                              ),
-                            ),
-                          ],
+                    children: [
+                      ..._purchases.take(3).map(_purchaseRow),
+                      if (_purchases.length > 3)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: TextButton(
+                            onPressed: _openHistory,
+                            child: const Text('Ver historial completo'),
+                          ),
                         ),
-                      );
-                    }).toList(),
+                    ],
                   ),
                 ),
               ],
               const SizedBox(height: 20),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _purchaseRow(Purchase c) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => _openReceipt(c),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded,
+                color: AppColors.success, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    c.nombre,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  Text(
+                    '${c.numero} · ${c.fecha}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              money(c.monto),
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                color: AppColors.blue,
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          ],
         ),
       ),
     );

@@ -28,30 +28,42 @@ class StoreProduct {
   );
 }
 
-/// Compra ya registrada en el servidor.
+/// Compra ya registrada en el servidor, con los datos del recibo.
 class Purchase {
+  final String numero;
   final String clave;
   final String nombre;
   final double monto;
+  final double? usd;
   final String metodo;
   final String referencia;
+  final String? orden;
+  final String comprador;
   final String fecha;
 
   const Purchase({
+    this.numero = '-',
     required this.clave,
     required this.nombre,
     required this.monto,
+    this.usd,
     required this.metodo,
     required this.referencia,
+    this.orden,
+    this.comprador = '',
     required this.fecha,
   });
 
   factory Purchase.fromJson(Map<String, dynamic> j) => Purchase(
+    numero: '${j['numero'] ?? '-'}',
     clave: '${j['clave']}',
     nombre: '${j['nombre']}',
     monto: (j['monto'] as num).toDouble(),
+    usd: j['usd'] is num ? (j['usd'] as num).toDouble() : null,
     metodo: '${j['metodo']}',
     referencia: '${j['referencia']}',
+    orden: j['orden'] == null ? null : '${j['orden']}',
+    comprador: '${j['comprador'] ?? ''}',
     fecha: '${j['fecha']}',
   );
 }
@@ -69,6 +81,8 @@ class PurchaseResult {
 }
 
 String money(double v) => 'L ${v.toStringAsFixed(2)}';
+
+String dollars(double v) => 'US\$ ${v.toStringAsFixed(2)}';
 
 /// Configuración de PayPal que manda el servidor.
 class PayPalConfig {

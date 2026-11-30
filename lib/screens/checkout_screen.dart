@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../services/store_service.dart';
 import '../widgets/ui_kit.dart';
+import 'receipt_screen.dart';
 import 'store_screen.dart';
 
 /// Agrupa el número de tarjeta de 4 en 4: 4242 4242 4242 4242.
@@ -87,6 +88,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _paying = false;
   String? _error;
   PurchaseResult? _result;
+  Purchase? _receipt;
 
   // Pago real con PayPal. Si el servidor no lo tiene configurado (_payPal.activo
   // es false) se usa el pago simulado original.
@@ -164,6 +166,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _error = result.message;
       }
     });
+    if (result.success) _loadReceipt(result.referencia);
   }
 
   /// Pago real: el servidor crea la orden en PayPal, se abre la página oficial
@@ -222,6 +225,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             referencia: status.referencia,
           );
         });
+        _loadReceipt(status.referencia);
       } else if (status.estado == 'cancelada' || status.estado == 'fallida') {
         _poll?.cancel();
         setState(() {
@@ -235,6 +239,35 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } on ApiException catch (_) {
       // Si falla una consulta, se vuelve a intentar en 3 segundos.
     }
+  }
+
+  /// Trae el recibo oficial del servidor, con su número y fecha.
+  Future<void> _loadReceipt(String? referencia) async {
+    try {
+      final all = await _store.myPurchases();
+      final mine = all.where((c) => c.referencia == referencia);
+      if (!mounted || mine.isEmpty) return;
+      setState(() => _receipt = mine.first);
+    } catch (_) {
+      // Si falla, se muestra un recibo con los datos que ya tenemos.
+    }
+  }
+
+  Purchase _localReceipt(PurchaseResult r) {
+    final p = widget.product;
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return Purchase(
+      numero: 'Recibo en proceso',
+      clave: p.clave,
+      nombre: p.nombre,
+      monto: p.precio,
+      usd: _realPayment ? _payPal?.enDolares(p.precio) : null,
+      metodo: _method,
+      referencia: r.referencia ?? '-',
+      fecha: '${now.year}-${two(now.month)}-${two(now.day)} '
+          '${two(now.hour)}:${two(now.minute)}',
+    );
   }
 
   void _cancelWaiting() {
@@ -647,7 +680,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Widget _buildSuccess() {
     final r = _result!;
-    final p = widget.product;
+    final receipt = _receipt ?? _localReceipt(r);
     return Column(
       children: [
         const SizedBox(height: 10),
@@ -680,48 +713,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           style: TextStyle(color: AppColors.muted),
         ),
         const SizedBox(height: 20),
-        AppCard(
-          child: Column(
-            children: [
-              _receiptRow('Producto', p.nombre),
-              _receiptRow('Monto', money(p.precio)),
-              _receiptRow(
-                'Método',
-                _method == 'tarjeta' ? 'Tarjeta' : 'PayPal',
-              ),
-              _receiptRow('Referencia', r.referencia ?? '-'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 22),
+        ReceiptCard(purchase: receipt),
+        const SizedBox(height: 18),
         GradientButton(
           label: 'Volver a la tienda',
           icon: Icons.storefront_rounded,
           onPressed: () => Navigator.of(context).pop(true),
         ),
+        TextButton.icon(
+          onPressed: () => copyReceipt(context, receipt),
+          icon: const Icon(Icons.copy_rounded, size: 18),
+          label: const Text('Copiar comprobante'),
+        ),
+        const SizedBox(height: 10),
       ],
     );
   }
 
-  Widget _receiptRow(String k, String v) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Text(k, style: const TextStyle(color: AppColors.muted)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              v,
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                color: AppColors.ink,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
