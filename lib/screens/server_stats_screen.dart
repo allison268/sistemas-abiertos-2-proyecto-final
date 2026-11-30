@@ -8,7 +8,10 @@ import '../widgets/ui_kit.dart';
 /// Muestra en la app las métricas que calcula el servidor Rocky Linux.
 /// Todos los números salen de MySQL; la app solo los presenta.
 class ServerStatsScreen extends StatefulWidget {
-  const ServerStatsScreen({super.key});
+  /// true cuando va dentro del panel del administrador (sin barra propia).
+  final bool embedded;
+
+  const ServerStatsScreen({super.key, this.embedded = false});
 
   @override
   State<ServerStatsScreen> createState() => _ServerStatsScreenState();
@@ -64,6 +67,13 @@ class _ServerStatsScreenState extends State<ServerStatsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      return AppBackground(
+        child: SafeArea(
+          child: _data == null ? _buildWaiting() : _buildContent(),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(

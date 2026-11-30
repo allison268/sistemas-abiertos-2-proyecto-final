@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../widgets/splash_overlay.dart';
 import '../widgets/ui_kit.dart';
+import 'admin_screen.dart';
 import 'instructions_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordCtrl = TextEditingController();
   final AuthService _authService = AuthService();
   bool _isLogin = true;
+  bool _isAdminMode = false;
   bool _isLoading = false;
   bool _obscurePass = true;
   bool? _serverOnline;
@@ -54,10 +56,14 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _setMode(bool login) {
-    if (_isLogin == login) return;
+  /// 0 = iniciar sesión, 1 = registrarse, 2 = administrador.
+  void _selectTab(int index) {
+    final login = index != 1;
+    final admin = index == 2;
+    if (_isLogin == login && _isAdminMode == admin) return;
     setState(() {
       _isLogin = login;
+      _isAdminMode = admin;
       _errorMessage = null;
       _formKey.currentState?.reset();
     });
@@ -78,6 +84,25 @@ class _LoginScreenState extends State<LoginScreen> {
         : await _authService.register(username, password);
 
     if (!mounted) return;
+
+    if (result.success && _isAdminMode) {
+      final admin = await _authService.isAdmin();
+      if (!mounted) return;
+      if (!admin) {
+        await _authService.logout();
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Esta cuenta no es de administrador';
+        });
+        HapticFeedback.vibrate();
+        return;
+      }
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const AdminScreen()),
+      );
+      return;
+    }
 
     if (result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -229,11 +254,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   : null,
             ),
             child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.blue : AppColors.muted,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: selected ? AppColors.blue : AppColors.muted,
+                  ),
                 ),
               ),
             ),
@@ -250,8 +278,9 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       child: Row(
         children: [
-          tab('Iniciar sesión', _isLogin, () => _setMode(true)),
-          tab('Registrarse', !_isLogin, () => _setMode(false)),
+          tab('Iniciar sesión', _isLogin && !_isAdminMode, () => _selectTab(0)),
+          tab('Registrarse', !_isLogin, () => _selectTab(1)),
+          tab('Administrador', _isAdminMode, () => _selectTab(2)),
         ],
       ),
     );
@@ -319,6 +348,28 @@ class _LoginScreenState extends State<LoginScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             _modeTabs(),
+                            if (_isAdminMode) ...[
+                              const SizedBox(height: 14),
+                              const Row(
+                                children: [
+                                  Icon(
+                                    Icons.shield_rounded,
+                                    size: 16,
+                                    color: AppColors.blueLight,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Acceso solo para quien administra el juego',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppColors.muted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                             const SizedBox(height: 22),
                             TextFormField(
                               controller: _usernameCtrl,
@@ -408,10 +459,14 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                             const SizedBox(height: 22),
                             GradientButton(
-                              label: _isLogin ? 'Entrar' : 'Crear cuenta',
-                              icon: _isLogin
-                                  ? Icons.login_rounded
-                                  : Icons.person_add_alt_1_rounded,
+                              label: _isAdminMode
+                                  ? 'Entrar como administrador'
+                                  : (_isLogin ? 'Entrar' : 'Crear cuenta'),
+                              icon: _isAdminMode
+                                  ? Icons.admin_panel_settings_rounded
+                                  : (_isLogin
+                                        ? Icons.login_rounded
+                                        : Icons.person_add_alt_1_rounded),
                               loading: _isLoading,
                               onPressed: _submit,
                             ),

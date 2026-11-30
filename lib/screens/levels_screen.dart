@@ -10,7 +10,7 @@ import '../widgets/avatar_picker.dart';
 import '../widgets/ui_kit.dart';
 import 'game_screen.dart';
 import 'ranking_screen.dart';
-import 'server_stats_screen.dart';
+import 'admin_screen.dart';
 import 'settings_screen.dart';
 import 'store_screen.dart';
 import '../services/store_service.dart';
@@ -126,7 +126,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
   void _openServerStats() {
     Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (_) => const ServerStatsScreen()));
+    ).push(MaterialPageRoute(builder: (_) => const AdminScreen()));
   }
 
   void _openRanking() {
