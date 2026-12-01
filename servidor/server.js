@@ -337,7 +337,7 @@ async function llamarGemini(prompt, { temperatura = 0.7, maxTokens = 800, espera
   return null;
 }
 
-async function narrarConIA(simbolo, datos, tipo = 'símbolo patrio') {
+async function generarNarracion(simbolo, datos, tipo = 'símbolo patrio') {
   const lista = datos.map((d) => `- ${d}`).join('\n');
   const prompt =
     'Eres el narrador del juego de memoria "Memory Honduras", para estudiantes. ' +
@@ -346,9 +346,63 @@ async function narrarConIA(simbolo, datos, tipo = 'símbolo patrio') {
     '(máximo 22 palabras), en español, con tono amigable. No enumeres ni repitas la lista. ' +
     'No empieces con "Dato curioso" ni con un título; ve directo al dato:\n' +
     `${lista}\nResponde únicamente con la frase, sin comillas.`;
-  const texto = await llamarGemini(prompt, { temperatura: 1.0, maxTokens: 300, esperaMs: 8000 });
+  const texto = await llamarGemini(prompt, { temperatura: 1.0, maxTokens: 300, esperaMs: 5000 });
   // Por si la IA igual empieza con "¡Dato curioso!" o "Dato curioso:", se quita.
   return texto ? texto.replace(/^\s*[¡!]?\s*dato curioso\s*[!:.,\-–—]*\s*/i, '').trim() || null : null;
+}
+
+// Narraciones ya generadas, guardadas en memoria. La primera vez que se pide un
+// elemento se consulta a la IA; después se responde al instante con una de las
+// variantes guardadas, y de vez en cuando se genera una nueva en segundo plano.
+const narracionesIA = new Map();
+const MAX_VARIANTES = 6;
+const elegir = (lista) => lista[Math.floor(Math.random() * lista.length)];
+
+async function narrarConIA(simbolo, datos, tipo = 'símbolo patrio') {
+  const clave = `${tipo}|${simbolo.nombre}`;
+  const guardadas = narracionesIA.get(clave) || [];
+  const generar = async () => {
+    const texto = await generarNarracion(simbolo, datos, tipo);
+    if (texto) {
+      const lista = narracionesIA.get(clave) || [];
+      if (!lista.includes(texto)) lista.push(texto);
+      narracionesIA.set(clave, lista);
+    }
+    return texto;
+  };
+  if (guardadas.length >= 2) {
+    if (guardadas.length < MAX_VARIANTES && Math.random() < 0.3) generar().catch(() => {});
+    return elegir(guardadas);
+  }
+  const nueva = await generar();
+  return nueva || (guardadas.length ? elegir(guardadas) : null);
+}
+
+// Al encender el servidor se preparan las narraciones de todas las cartas, una
+// por una y con pausa, para que durante la partida la IA responda sin demora.
+async function calentarIA() {
+  if (!process.env.GEMINI_API_KEY) return;
+  try {
+    const [simbolos] = await pool.query('SELECT nombre, descripcion, datos_curiosos FROM simbolos');
+    const [deptos] = await pool.query('SELECT nombre, cabecera, datos_curiosos FROM departamentos');
+    const trabajos = [
+      ...simbolos.map((x) => [x, comoLista(x.datos_curiosos), 'símbolo patrio']),
+      ...deptos.map((d) => [
+        { nombre: d.nombre, descripcion: `Departamento de Honduras, cabecera ${d.cabecera}` },
+        comoLista(d.datos_curiosos),
+        'departamento de Honduras',
+      ]),
+    ];
+    for (let vuelta = 0; vuelta < 2; vuelta++) {
+      for (const [item, datos, tipo] of trabajos) {
+        await narrarConIA(item, datos, tipo);
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+    console.log(`IA lista: ${narracionesIA.size} elementos preparados`);
+  } catch (e) {
+    console.warn('No se pudo preparar la IA:', e.message);
+  }
 }
 
 app.get('/api/simbolos/:clave/dato', auth, ah(async (req, res) => {
@@ -425,6 +479,10 @@ app.get('/api/tienda/mis-compras', auth, ah(async (req, res) => {
 }));
 
 app.post('/api/tienda/comprar', auth, ah(async (req, res) => {
+  // El pago simulado solo funciona si se activa a propósito (PAGO_SIMULADO=1 en .env).
+  if (process.env.PAGO_SIMULADO !== '1') {
+    return res.status(410).json({ mensaje: 'Las compras se pagan con PayPal' });
+  }
   const { clave, metodo } = req.body || {};
   let { ultimos4 } = req.body || {};
   if (typeof clave !== 'string' || !['tarjeta', 'paypal'].includes(metodo)) {
@@ -541,6 +599,7 @@ app.get('/api/paypal/config', (req, res) => {
     activo: paypalConfigurado(),
     modo: process.env.PAYPAL_MODE === 'live' ? 'live' : 'sandbox',
     lempirasPorDolar: LEMPIRAS_POR_DOLAR,
+    simulado: process.env.PAGO_SIMULADO === '1',
   });
 });
 
@@ -714,6 +773,124 @@ app.get('/api/departamentos/:clave/dato', auth, ah(async (req, res) => {
     ? datos[Math.floor(Math.random() * datos.length)]
     : `Cabecera departamental: ${d.cabecera}.`;
   res.json({ texto, ia: false });
+}));
+
+// ---------- Lista de jugadores (solo administrador) ----------
+app.get('/api/admin/usuarios', auth, soloAdmin, ah(async (req, res) => {
+  const [filas] = await pool.query(
+    `SELECT u.id_usuario, u.nombre_usuario, u.rol, u.fecha_registro,
+            COUNT(p.id_nivel) AS partidas,
+            COALESCE(SUM(p.resultado = 'ganada'), 0) AS ganadas,
+            COALESCE(MAX(p.puntaje), 0) AS mejor
+       FROM usuarios u
+       LEFT JOIN partidas p ON p.id_usuario = u.id_usuario
+      GROUP BY u.id_usuario, u.nombre_usuario, u.rol, u.fecha_registro
+      ORDER BY partidas DESC, u.id_usuario`
+  );
+  res.json(filas.map((f) => ({
+    id: f.id_usuario,
+    usuario: f.nombre_usuario,
+    rol: f.rol,
+    registro: f.fecha_registro,
+    partidas: Number(f.partidas),
+    ganadas: Number(f.ganadas),
+    mejor: Number(f.mejor),
+  })));
+}));
+
+// Elimina un jugador (solo administrador). El historial de pagos se protege:
+// quien ya tiene compras registradas no se puede eliminar.
+app.delete('/api/admin/usuarios/:id', auth, soloAdmin, ah(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ mensaje: 'Usuario no válido' });
+  }
+  if (id === req.user.id) {
+    return res.status(400).json({ mensaje: 'No puedes eliminar tu propia cuenta' });
+  }
+  const [u] = await pool.execute('SELECT rol FROM usuarios WHERE id_usuario = ?', [id]);
+  if (u.length === 0) return res.status(404).json({ mensaje: 'Usuario no encontrado' });
+  if (u[0].rol === 'admin') {
+    return res.status(403).json({ mensaje: 'No se puede eliminar a un administrador' });
+  }
+  const [c] = await pool.execute('SELECT 1 FROM compras WHERE id_usuario = ? LIMIT 1', [id]);
+  if (c.length > 0) {
+    return res.status(409).json({
+      mensaje: 'Este usuario tiene pagos registrados y no se puede eliminar',
+    });
+  }
+  const con = await pool.getConnection();
+  try {
+    await con.beginTransaction();
+    await con.execute('DELETE FROM partidas WHERE id_usuario = ?', [id]);
+    await con.execute('DELETE FROM usuarios WHERE id_usuario = ?', [id]);
+    await con.commit();
+  } catch (e) {
+    await con.rollback();
+    throw e;
+  } finally {
+    con.release();
+  }
+  res.json({ mensaje: 'Usuario eliminado' });
+}));
+
+// Genera una contraseña temporal para un jugador que olvidó la suya. Se muestra
+// una sola vez al administrador; el jugador la cambia después en su perfil.
+app.post('/api/admin/usuarios/:id/contrasena-temporal', auth, soloAdmin, ah(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ mensaje: 'Usuario no válido' });
+  }
+  const [u] = await pool.execute('SELECT rol FROM usuarios WHERE id_usuario = ?', [id]);
+  if (u.length === 0) return res.status(404).json({ mensaje: 'Usuario no encontrado' });
+  if (u[0].rol === 'admin' && id !== req.user.id) {
+    return res.status(403).json({ mensaje: 'No se puede cambiar la contraseña de otro administrador' });
+  }
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  let temporal = '';
+  for (const b of require('crypto').randomBytes(8)) temporal += letras[b % letras.length];
+  const hash = await bcrypt.hash(temporal, 10);
+  await pool.execute('UPDATE usuarios SET contrasena_hash = ? WHERE id_usuario = ?', [hash, id]);
+  res.json({ contrasena: temporal, mensaje: 'Contraseña temporal generada' });
+}));
+
+// ---------- Todos los pagos (solo administrador) ----------
+// "origen" es paypal cuando el cobro pasó por una orden de PayPal, y practica
+// cuando es una compra del pago simulado de antes.
+app.get('/api/admin/pagos', auth, soloAdmin, ah(async (req, res) => {
+  const [filas] = await pool.query(
+    `SELECT c.id_compra, u.nombre_usuario, p.nombre, c.monto, c.metodo, c.referencia,
+            DATE_FORMAT(c.fecha_compra, '%Y-%m-%d %H:%i') AS fecha,
+            pp.monto_usd, pp.id_orden
+       FROM compras c
+       JOIN usuarios u ON u.id_usuario = c.id_usuario
+       JOIN productos p ON p.id_producto = c.id_producto
+       LEFT JOIN pagos_paypal pp ON pp.referencia = c.referencia
+      WHERE c.estado = 'aprobada'
+      ORDER BY c.id_compra DESC
+      LIMIT 300`
+  );
+  const pagos = filas.map((f) => ({
+    numero: 'MH-' + String(f.id_compra).padStart(6, '0'),
+    usuario: f.nombre_usuario,
+    producto: f.nombre,
+    monto: Number(f.monto),
+    usd: f.monto_usd === null ? null : Number(f.monto_usd),
+    metodo: f.metodo,
+    referencia: f.referencia,
+    orden: f.id_orden || null,
+    origen: f.id_orden ? 'paypal' : 'practica',
+    fecha: f.fecha,
+  }));
+  const reales = pagos.filter((x) => x.origen === 'paypal');
+  res.json({
+    modo: process.env.PAYPAL_MODE === 'live' ? 'live' : 'sandbox',
+    totalLempiras: reales.reduce((a, x) => a + x.monto, 0),
+    totalDolares: reales.reduce((a, x) => a + (x.usd || 0), 0),
+    cantidadPaypal: reales.length,
+    cantidadPractica: pagos.length - reales.length,
+    pagos,
+  });
 }));
 
 // ---------- Panel de monitoreo del servidor ----------
@@ -996,4 +1173,7 @@ app.use((err, req, res, next) => {
 });
 
 const puerto = Number(process.env.PORT) || 3000;
-app.listen(puerto, '0.0.0.0', () => console.log(`API de Memory Honduras en el puerto ${puerto}`));
+app.listen(puerto, '0.0.0.0', () => {
+  console.log(`API de Memory Honduras en el puerto ${puerto}`);
+  setTimeout(() => calentarIA(), 5000);
+});

@@ -90,10 +90,14 @@ class PayPalConfig {
   final String modo; // 'sandbox' (pruebas) o 'live' (dinero real)
   final double lempirasPorDolar;
 
+  /// Pago de práctica activado a propósito en el servidor (PAGO_SIMULADO=1).
+  final bool simulado;
+
   const PayPalConfig({
     required this.activo,
     required this.modo,
     required this.lempirasPorDolar,
+    this.simulado = false,
   });
 
   double enDolares(double lempiras) => lempiras / lempirasPorDolar;
@@ -154,6 +158,7 @@ class StoreService {
           activo: d['activo'] == true,
           modo: '${d['modo']}',
           lempirasPorDolar: (d['lempirasPorDolar'] as num?)?.toDouble() ?? 27,
+          simulado: d['simulado'] == true,
         );
       }
     } on ApiException catch (_) {}

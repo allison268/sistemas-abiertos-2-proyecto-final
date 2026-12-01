@@ -75,6 +75,16 @@ class ApiService {
 
   /// [timeout] es opcional: sirve para peticiones lentas, como las de la IA.
   /// Si no se pasa, se usa el tiempo normal de ApiConfig.
+  Future<ApiResponse> delete(String path, {bool auth = false}) {
+    return _send(() async {
+      final headers = await _headers(auth);
+      return http.delete(
+        Uri.parse('${ApiConfig.baseUrl}$path'),
+        headers: headers,
+      );
+    });
+  }
+
   Future<ApiResponse> post(
     String path,
     Map<String, dynamic> body, {

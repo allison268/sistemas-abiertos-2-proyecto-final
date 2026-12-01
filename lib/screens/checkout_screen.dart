@@ -84,7 +84,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _emailCtrl = TextEditingController();
   final StoreService _store = StoreService();
 
-  String _method = 'tarjeta';
+  // Solo se ofrece PayPal como forma de pago.
+  final String _method = 'paypal';
   bool _paying = false;
   String? _error;
   PurchaseResult? _result;
@@ -105,6 +106,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   bool get _realPayment => _payPal?.activo == true;
+
+  /// El servidor no tiene PayPal listo y tampoco el pago de práctica.
+  bool get _payUnavailable =>
+      _payPal != null && !_payPal!.activo && !_payPal!.simulado;
 
   @override
   void dispose() {
@@ -347,45 +352,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _methodChip(String value, IconData icon, String label) {
-    final selected = _method == value;
-    return Expanded(
-      child: GestureDetector(
-        onTap: _paying
-            ? null
-            : () => setState(() {
-                _method = value;
-                _error = null;
-              }),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.blue : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected ? AppColors.blue : AppColors.line,
-              width: 1.5,
-            ),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, color: selected ? Colors.white : AppColors.blue),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  color: selected ? Colors.white : AppColors.blue,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildForm() {
     final p = widget.product;
     return Form(
@@ -397,26 +363,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           const SizedBox(height: 18),
           const SectionTitle(
             icon: Icons.payments_rounded,
-            text: 'Método de pago',
+            text: 'Pago con PayPal',
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              _methodChip('tarjeta', Icons.credit_card_rounded, 'Tarjeta'),
-              const SizedBox(width: 10),
-              _methodChip(
-                'paypal',
-                Icons.account_balance_wallet_rounded,
-                'PayPal',
-              ),
-            ],
-          ),
           const SizedBox(height: 16),
           AppCard(
             child: _payPal == null
                 ? const Center(child: CircularProgressIndicator())
-                : _order != null
-                    ? _waitingPayPal()
+                : _payUnavailable
+                    ? _unavailable()
+                    : _order != null
+                        ? _waitingPayPal()
                     : _realPayment
                         ? _payPalInfo()
                         : (_method == 'tarjeta'
@@ -461,11 +418,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   : 'Pagar ${money(p.precio)}',
               icon: Icons.lock_rounded,
               loading: _paying,
-              onPressed: _payPal == null ? null : _pay,
+              onPressed: (_payPal == null || _payUnavailable) ? null : _pay,
             ),
           const SizedBox(height: 20),
         ],
       ),
+    );
+  }
+
+  /// Aviso cuando el servidor todavía no puede cobrar.
+  Widget _unavailable() {
+    return const Row(
+      children: [
+        Icon(Icons.info_outline_rounded, color: AppColors.muted),
+        SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Los pagos no están disponibles por el momento. '
+            'Intenta de nuevo más tarde.',
+            style: TextStyle(color: AppColors.muted, height: 1.35),
+          ),
+        ),
+      ],
     );
   }
 

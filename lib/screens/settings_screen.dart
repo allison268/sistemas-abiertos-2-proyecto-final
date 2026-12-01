@@ -319,12 +319,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _tile(IconData icon, String title, String subtitle, VoidCallback onTap) {
-    return ListTile(
-      onTap: onTap,
-      leading: Icon(icon, color: AppColors.blueLight),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        onTap: onTap,
+        leading: Icon(icon, color: AppColors.blueLight),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+      ),
     );
   }
 }

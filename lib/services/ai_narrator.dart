@@ -24,7 +24,10 @@ class AiNarrator {
   Future<AiNarration> narrate(CardSymbol symbol) async {
     try {
       final base = symbol.isDepartment ? 'departamentos' : 'simbolos';
-      final resp = await _api.get('/api/$base/${symbol.id}/dato', auth: true);
+      // Si el servidor tarda más de 4 segundos, se usa un dato local y el juego sigue.
+      final resp = await _api
+          .get('/api/$base/${symbol.id}/dato', auth: true)
+          .timeout(const Duration(seconds: 4));
       if (resp.ok && resp.data is Map) {
         final data = resp.data as Map<String, dynamic>;
         final text = ((data['texto'] as String?) ?? '').trim();

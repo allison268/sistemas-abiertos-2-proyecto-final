@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../widgets/splash_overlay.dart';
+import '../widgets/welcome_overlay.dart';
 import '../widgets/ui_kit.dart';
-import 'admin_screen.dart';
+import '../services/intro_service.dart';
 import 'instructions_screen.dart';
+import 'main_shell.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -26,6 +28,9 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePass = true;
   bool? _serverOnline;
   String? _errorMessage;
+
+  /// Nombre que se muestra en el mensaje de bienvenida mientras se entra.
+  String? _welcomeName;
 
   /// La pantalla de bienvenida solo se muestra al abrir la app, no al cerrar sesión.
   static bool _splashShown = false;
@@ -69,6 +74,30 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
+  /// Sin correo electrónico no hay recuperación automática: la contraseña la
+  /// restablece el administrador desde su panel.
+  void _forgotPassword() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('¿Olvidaste tu contraseña?'),
+        content: const Text(
+          'Pídele al administrador del juego que te genere una contraseña '
+          'temporal. Con ella entras y luego la cambias en Perfil, dentro de '
+          'Configuración.',
+          style: TextStyle(height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _submit() async {
     if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
@@ -98,26 +127,29 @@ class _LoginScreenState extends State<LoginScreen> {
         HapticFeedback.vibrate();
         return;
       }
+      final adminUser = await _authService.getCurrentUser();
+      if (!mounted) return;
+      setState(() => _welcomeName = username);
+      await Future.delayed(const Duration(milliseconds: 2300));
+      if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const AdminScreen()),
+        MaterialPageRoute(
+          builder: (_) => MainShell(user: adminUser, startOnAdmin: true),
+        ),
       );
       return;
     }
 
     if (result.success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message),
-          backgroundColor: AppColors.success,
-          duration: const Duration(seconds: 1, milliseconds: 500),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      await Future.delayed(const Duration(milliseconds: 800));
+      setState(() => _welcomeName = username);
+      await Future.delayed(const Duration(milliseconds: 2300));
+      final yaVioGuia = await IntroService.seen(result.user?.username ?? '');
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => InstructionsScreen(user: result.user),
+          builder: (_) => yaVioGuia
+              ? MainShell(user: result.user)
+              : InstructionsScreen(user: result.user),
         ),
       );
     } else {
@@ -292,6 +324,8 @@ class _LoginScreenState extends State<LoginScreen> {
       fit: StackFit.expand,
       children: [
         _buildLogin(),
+        if (_welcomeName != null)
+          Positioned.fill(child: WelcomeOverlay(name: _welcomeName!)),
         if (_showSplash)
           Positioned.fill(
             child: SplashOverlay(
@@ -334,7 +368,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      '¡Descubre los símbolos patrios!',
+                      'Juega, aprende y descubre Honduras',
                       style: TextStyle(fontSize: 14.5, color: Color(0xFFCFE0FF)),
                     ),
                     const SizedBox(height: 16),
@@ -422,6 +456,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                 return null;
                               },
                             ),
+                            if (_isLogin && !_isAdminMode)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: _isLoading ? null : _forgotPassword,
+                                  child: const Text('¿Olvidaste tu contraseña?'),
+                                ),
+                              ),
                             if (_errorMessage != null) ...[
                               const SizedBox(height: 14),
                               Container(
@@ -470,6 +512,19 @@ class _LoginScreenState extends State<LoginScreen> {
                               loading: _isLoading,
                               onPressed: _submit,
                             ),
+                            if (_isAdminMode || !_isLogin)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: TextButton.icon(
+                                  onPressed: _isLoading ? null : () => _selectTab(0),
+                                  icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                                  label: Text(
+                                    _isAdminMode
+                                        ? 'Volver al inicio'
+                                        : '¿Ya tienes cuenta? Inicia sesión',
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),

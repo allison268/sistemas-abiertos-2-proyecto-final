@@ -142,7 +142,7 @@ class _GameScreenState extends State<GameScreen> {
     });
 
     if (_deck[first].id == _deck[index].id) {
-      await Future.delayed(const Duration(milliseconds: 450));
+      await Future.delayed(const Duration(milliseconds: 250));
       if (!mounted) return;
       setState(() {
         _matched[first] = true;
@@ -159,11 +159,11 @@ class _GameScreenState extends State<GameScreen> {
         _endGame(win: true);
       }
     } else {
-      await Future.delayed(const Duration(milliseconds: 450));
+      await Future.delayed(const Duration(milliseconds: 300));
       if (!mounted) return;
       setState(() => _wrong = {first, index});
       SoundService.play(Sfx.wrong);
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 350));
       if (!mounted) return;
       setState(() {
         _wrong = <int>{};

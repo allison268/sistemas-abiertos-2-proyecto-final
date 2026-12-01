@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../widgets/ui_kit.dart';
+import 'admin_payments_tab.dart';
 import 'levels_screen.dart';
 import 'login_screen.dart';
 import 'server_stats_screen.dart';
@@ -10,9 +12,16 @@ import 'server_stats_screen.dart';
 /// Panel del administrador dentro de la app: métricas del servidor y lista de
 /// jugadores. Solo se llega aquí con una cuenta de administrador.
 class AdminScreen extends StatelessWidget {
-  const AdminScreen({super.key});
+  /// Si viene dentro de la barra de abajo, esto cambia a la pestaña Jugar.
+  final VoidCallback? onPlay;
+
+  const AdminScreen({super.key, this.onPlay});
 
   Future<void> _play(BuildContext context) async {
+    if (onPlay != null) {
+      onPlay!();
+      return;
+    }
     final user = await AuthService().getCurrentUser();
     if (!context.mounted) return;
     Navigator.of(
@@ -54,7 +63,7 @@ class AdminScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
@@ -66,11 +75,12 @@ class AdminScreen extends StatelessWidget {
           foregroundColor: Colors.white,
           elevation: 0,
           actions: [
-            IconButton(
-              tooltip: 'Entrar al juego',
-              onPressed: () => _play(context),
-              icon: const Icon(Icons.sports_esports_rounded),
-            ),
+            if (onPlay == null)
+              IconButton(
+                tooltip: 'Entrar al juego',
+                onPressed: () => _play(context),
+                icon: const Icon(Icons.sports_esports_rounded),
+              ),
             IconButton(
               tooltip: 'Cerrar sesión',
               onPressed: () => _logout(context),
@@ -86,11 +96,16 @@ class AdminScreen extends StatelessWidget {
             tabs: [
               Tab(icon: Icon(Icons.insights_rounded), text: 'Métricas'),
               Tab(icon: Icon(Icons.groups_rounded), text: 'Jugadores'),
+              Tab(icon: Icon(Icons.payments_rounded), text: 'Pagos'),
             ],
           ),
         ),
         body: const TabBarView(
-          children: [ServerStatsScreen(embedded: true), _PlayersTab()],
+          children: [
+            ServerStatsScreen(embedded: true),
+            _PlayersTab(),
+            AdminPaymentsTab(),
+          ],
         ),
       ),
     );
@@ -133,6 +148,130 @@ class _PlayersTabState extends State<_PlayersTab> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
+    }
+  }
+
+  Future<bool?> _confirm(String title, String text, String action, {bool danger = false}) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(title),
+        content: Text(text, style: const TextStyle(height: 1.4)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              action,
+              style: TextStyle(color: danger ? AppColors.danger : AppColors.blue),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _toast(String text, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: error ? AppColors.danger : AppColors.success,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  /// Genera una contraseña temporal y la muestra una sola vez.
+  Future<void> _tempPassword(Map<String, dynamic> p) async {
+    final ok = await _confirm(
+      'Contraseña temporal',
+      'Se creará una contraseña nueva para ${p['usuario']}. La anterior dejará de funcionar.',
+      'Generar',
+    );
+    if (ok != true) return;
+    try {
+      final resp = await _api.post(
+        '/api/admin/usuarios/${p['id']}/contrasena-temporal',
+        {},
+        auth: true,
+      );
+      if (!mounted) return;
+      if (!resp.ok || resp.data is! Map) {
+        _toast(resp.message, error: true);
+        return;
+      }
+      final temp = '${(resp.data as Map)['contrasena']}';
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('Contraseña temporal'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Entrégasela a ${p['usuario']}. Solo se muestra esta vez.'),
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.sky,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: SelectableText(
+                  temp,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
+                    color: AppColors.blue,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: temp));
+                if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              },
+              child: const Text('Copiar y cerrar'),
+            ),
+          ],
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _toast(e.message, error: true);
+    }
+  }
+
+  Future<void> _deleteUser(Map<String, dynamic> p) async {
+    final ok = await _confirm(
+      'Eliminar usuario',
+      'Se eliminará a ${p['usuario']} y todas sus partidas. Esta acción no se puede deshacer.',
+      'Eliminar',
+      danger: true,
+    );
+    if (ok != true) return;
+    try {
+      final resp = await _api.delete('/api/admin/usuarios/${p['id']}', auth: true);
+      if (!mounted) return;
+      if (resp.ok) {
+        _toast('Usuario eliminado');
+        _load();
+      } else {
+        _toast(resp.message, error: true);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _toast(e.message, error: true);
     }
   }
 
@@ -283,6 +422,28 @@ class _PlayersTabState extends State<_PlayersTab> {
                 ],
               ),
             ),
+            if (!isAdmin)
+              PopupMenuButton<String>(
+                tooltip: 'Acciones',
+                icon: const Icon(Icons.more_vert_rounded, color: AppColors.muted),
+                onSelected: (value) {
+                  if (value == 'temp') _tempPassword(p);
+                  if (value == 'delete') _deleteUser(p);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'temp',
+                    child: Text('Contraseña temporal'),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(
+                      'Eliminar usuario',
+                      style: TextStyle(color: AppColors.danger),
+                    ),
+                  ),
+                ],
+              ),
             if (best > 0)
               Column(
                 children: [
