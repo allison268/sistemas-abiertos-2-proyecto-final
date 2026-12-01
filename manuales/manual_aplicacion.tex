@@ -1,0 +1,366 @@
+\documentclass[12pt]{article}
+\input{preambulo}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\newcommand{\ruta}[1]{\nolinkurl{#1}}
+
+\begin{document}
+\portada{Manual de aplicación}
+{\small\setlength{\parskip}{0pt}\tableofcontents}
+\newpage
+
+\section{Descripción general}
+Memory Honduras es un juego de memoria con los símbolos patrios y los departamentos de Honduras. Este manual explica cómo está armado por dentro, cómo instalarlo en un servidor Rocky Linux y cómo darle mantenimiento.
+
+La aplicación se divide en tres partes que se comunican por internet.
+\begin{itemize}
+  \item \textbf{La app}, hecha en Flutter, que corre en el celular o en el navegador. Solo muestra la interfaz.
+  \item \textbf{El servidor}, hecho en Node.js con Express, que corre en Rocky Linux. Guarda usuarios, partidas y compras, y habla con Gemini y con PayPal.
+  \item \textbf{La base de datos}, MySQL, donde vive toda la información.
+\end{itemize}
+La app nunca habla directo con la base de datos, con Gemini ni con PayPal. Todo pasa por el servidor, así las claves secretas se quedan guardadas ahí y no dentro del APK.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  caja/.style={draw=azulh, rounded corners, thick, minimum width=3.1cm, minimum height=1.1cm, align=center, fill=azulh!8},
+  ext/.style={draw=doradoh, rounded corners, thick, minimum width=3.1cm, minimum height=1.1cm, align=center, fill=doradoh!10},
+  flecha/.style={-{Stealth}, thick, gray}]
+  \node[caja] (app) {App Flutter\\Android o web};
+  \node[caja, right=2.2cm of app] (api) {Servidor\\Node.js y Express};
+  \node[caja, right=2.2cm of api] (db) {Base de datos\\MySQL};
+  \node[ext, below=1.3cm of api, xshift=-2cm] (gem) {Gemini\\inteligencia artificial};
+  \node[ext, below=1.3cm of api, xshift=2cm] (pp) {PayPal\\pagos};
+  \node[ext, above=1.1cm of app, xshift=2.6cm] (ng) {ngrok\\enlace público};
+  \draw[flecha] (app) -- node[above, font=\small]{HTTPS} (api);
+  \draw[flecha] (api) -- node[above, font=\small]{SQL} (db);
+  \draw[flecha] (api) -- (gem);
+  \draw[flecha] (api) -- (pp);
+  \draw[flecha, dashed] (app) -- (ng);
+  \draw[flecha, dashed] (ng) -- (api);
+\end{tikzpicture}
+\caption{Arquitectura general}
+\end{figure}
+
+\section{Tecnologías}
+\begin{center}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Parte & Tecnología \\
+\midrule
+App & Flutter y Dart. Paquetes: http, shared\_preferences, audioplayers, image\_picker y url\_launcher \\
+Servidor & Node.js 20, Express 5, mysql2, bcryptjs, jsonwebtoken, cors y dotenv \\
+Base de datos & MySQL 8 \\
+Sistema operativo & Rocky Linux \\
+Inteligencia artificial & Gemini, consultado solo desde el servidor \\
+Pagos & PayPal, con Orders API \\
+Acceso desde internet & ngrok \\
+Control de versiones & Git y GitHub \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Estructura del repositorio}
+\begin{lstlisting}
+lib/              App Flutter
+  config/         Direccion de la API
+  models/         Cartas, usuario y avatares
+  screens/        Pantallas
+  services/       Conexion con la API, sonido, ajustes, tienda
+  widgets/        Piezas reutilizables
+assets/sonidos/   Efectos de sonido
+servidor/
+  server.js       API completa
+  public/         Panel web de monitoreo
+  sql/            Scripts de la base de datos, del 00 al 07
+  scripts/        Instalador de los servicios de systemd
+  .env.example    Plantilla de variables de entorno
+manuales/         Estos manuales en LaTeX
+\end{lstlisting}
+
+\section{Base de datos}
+La base se llama \texttt{memory\_honduras}. Los scripts de la carpeta \texttt{servidor/sql} se corren en orden.
+\begin{center}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Script & Qué hace \\
+\midrule
+00\_base.sql & Crea usuarios, niveles, símbolos, partidas y la vista de estadísticas \\
+01\_schema.sql & Ajustes de la app: clave y datos curiosos de los símbolos, y el nivel 3 con 13 parejas \\
+02\_simbolos.sql & Datos de los símbolos patrios \\
+03\_tienda.sql & Productos y compras \\
+04\_ajustes\_tienda.sql & Agrega el producto Cartas Doradas \\
+05\_departamentos.sql & Tabla y datos de los 18 departamentos \\
+06\_roles.sql & Agrega el rol jugador o admin a cada usuario \\
+07\_paypal.sql & Tabla pagos\_paypal para las órdenes de PayPal \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Tablas principales}
+\begin{center}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Tabla & Contenido \\
+\midrule
+usuarios & Nombre de usuario único, contraseña cifrada, rol y fecha de registro \\
+niveles & Tres niveles con número de parejas y tiempo límite de 60 segundos \\
+partidas & Cada partida: usuario, nivel, resultado, puntaje, errores, intentos, duración y modo \\
+simbolos y departamentos & Datos de cada carta y sus datos curiosos guardados en JSON \\
+productos & Catálogo de la tienda con precio en lempiras \\
+compras & Cada compra aprobada, con número de referencia único \\
+pagos\_paypal & Órdenes de PayPal con estado: creada, procesando, completada, cancelada o fallida \\
+\bottomrule
+\end{tabularx}
+\end{center}
+La tabla partidas tiene llaves foráneas hacia usuarios y niveles. Por eso, al eliminar un jugador, el servidor borra primero sus partidas.
+
+\section{Servidor}
+\subsection{Variables de entorno}
+Se guardan en el archivo \texttt{servidor/.env}, que no se sube a GitHub. La plantilla es \texttt{.env.example}.
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\ttfamily}lX}
+\toprule
+\normalfont Variable & \normalfont Para qué sirve \\
+\midrule
+PORT & Puerto del servidor, normalmente 3000 \\
+DB\_HOST, DB\_USER, DB\_PASS, DB\_NAME & Conexión a MySQL \\
+JWT\_SECRET & Clave para firmar los tokens de sesión \\
+GEMINI\_API\_KEY & Clave de Gemini \\
+GEMINI\_MODEL y GEMINI\_MODEL\_RESPALDO & Modelo principal y el que se usa si está ocupado \\
+PAYPAL\_MODE & sandbox para pruebas o live para cobrar dinero real \\
+PAYPAL\_CLIENT\_ID y PAYPAL\_CLIENT\_SECRET & Credenciales de la app de PayPal \\
+LEMPIRAS\_POR\_DOLAR & Tasa para convertir precios a dólares, 27.07 \\
+PUBLIC\_URL & Dirección pública a la que PayPal regresa al jugador. Opcional \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Seguridad}
+\begin{itemize}
+  \item Las contraseñas se guardan cifradas con bcrypt. Nunca en texto plano.
+  \item Al iniciar sesión el servidor entrega un token JWT que dura 7 días. La app lo manda en cada petición.
+  \item Los permisos se revisan en el servidor, no en la app. Las rutas del administrador pasan por un filtro que consulta el rol en la base de datos y responde 403 si no es admin.
+  \item Todas las consultas a MySQL usan parámetros, lo que evita la inyección de SQL.
+  \item El servidor revisa que un puntaje sea posible para el nivel antes de guardarlo.
+  \item Quien ya tiene pagos no se puede eliminar, para conservar el historial.
+\end{itemize}
+
+\subsection{Rutas de la API}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Método & Ruta & Para qué \\
+\midrule
+GET & \ruta{/api/salud} & Comprobar que el servidor está vivo \\
+POST & \ruta{/api/registro} & Crear cuenta \\
+POST & \ruta{/api/login} & Iniciar sesión \\
+GET & \ruta{/api/usuarios/me} & Datos del usuario conectado \\
+POST & \ruta{/api/usuarios/me/contrasena} & Cambiar contraseña \\
+GET & \ruta{/api/usuarios/me/estadisticas} & Estadísticas del jugador \\
+GET & \ruta{/api/niveles} & Lista de niveles \\
+POST & \ruta{/api/partidas} & Guardar una partida \\
+GET & \ruta{/api/ranking} & Mejores 20 jugadores, con filtro por nivel \\
+GET & \ruta{/api/simbolos} & Símbolos patrios \\
+GET & \ruta{/api/simbolos/:clave/dato} & Dato curioso de un símbolo, con IA \\
+GET & \ruta{/api/departamentos} & Los 18 departamentos \\
+GET & \ruta{/api/departamentos/:clave/dato} & Dato curioso de un departamento, con IA \\
+GET & \ruta{/api/tienda/productos} & Catálogo \\
+GET & \ruta{/api/tienda/mis-compras} & Compras del jugador, con datos del recibo \\
+POST & \ruta{/api/paypal/crear-orden} & Crear orden de PayPal \\
+GET & \ruta{/api/paypal/retorno} & PayPal regresa aquí y se captura el pago \\
+GET & \ruta{/api/paypal/cancelado} & El jugador canceló en PayPal \\
+GET & \ruta{/api/paypal/orden/:id} & Estado de una orden \\
+GET & \ruta{/api/paypal/config} & Modo de PayPal y si está disponible \\
+GET & \ruta{/api/ia/jugador/consejo} & Consejo de Gemini tras una partida \\
+GET & \ruta{/api/metricas} & Métricas del juego. Solo administrador \\
+POST & \ruta{/api/ia/admin/preguntar} & Asistente de IA del administrador. Solo administrador \\
+GET & \ruta{/api/admin/usuarios} & Lista de usuarios. Solo administrador \\
+DELETE & \ruta{/api/admin/usuarios/:id} & Eliminar jugador. Solo administrador \\
+POST & \ruta{/api/admin/usuarios/:id/contrasena-temporal} & Contraseña temporal. Solo administrador \\
+GET & \ruta{/api/admin/pagos} & Todos los pagos. Solo administrador \\
+\bottomrule
+\end{tabularx}
+\end{center}
+La ruta de compra de práctica, \ruta{/api/tienda/comprar}, está apagada y responde 410. Solo se activa con la variable \texttt{PAGO\_SIMULADO=1}.
+
+\section{Inteligencia artificial}
+Gemini se usa en tres lugares, siempre desde el servidor.
+\begin{enumerate}
+  \item \textbf{Datos curiosos} al encontrar una pareja.
+  \item \textbf{Consejo} al terminar una partida.
+  \item \textbf{Asistente del administrador}, que recibe las métricas actuales de MySQL junto con la pregunta.
+\end{enumerate}
+Para que el juego no se sienta lento, el servidor hace varias cosas.
+\begin{itemize}
+  \item Guarda en memoria hasta 6 variantes de dato por carta. Cuando ya hay al menos 2, responde al instante con una de ellas y, de vez en cuando, genera otra nueva por detrás.
+  \item Al arrancar, calienta el servicio con unas consultas de prueba.
+  \item Espera como máximo 5 segundos a Gemini. Si no responde, usa un dato ya guardado.
+  \item Si el modelo principal está ocupado, prueba con el modelo de respaldo.
+\end{itemize}
+Si falta la clave de Gemini, el juego sigue funcionando con los datos guardados y el panel muestra una alerta.
+
+\section{Pagos con PayPal}
+\subsection{Cómo funciona}
+\begin{enumerate}
+  \item La app pide crear una orden. El servidor calcula el monto en dólares con la tasa configurada, crea la orden en PayPal y guarda una fila en pagos\_paypal con estado creada.
+  \item La app abre la página de PayPal con el enlace de aprobación.
+  \item El jugador inicia sesión en PayPal y aprueba.
+  \item PayPal lo regresa a la ruta de retorno del servidor. Ahí el servidor captura el pago y comprueba con PayPal que de verdad esté completado.
+  \item Solo entonces guarda la compra en la tabla compras y marca la orden como completada.
+  \item Mientras tanto la app consulta el estado de la orden, y cuando está completada muestra el recibo.
+\end{enumerate}
+Que el servidor verifique el pago es lo que impide que alguien finja que pagó desde la app.
+
+\subsection{Sandbox y dinero real}
+Con \texttt{PAYPAL\_MODE=sandbox} se usan cuentas de prueba de PayPal y no se cobra dinero. Con \texttt{live} se cobra de verdad, y eso exige una cuenta Business verificada y credenciales Live. Las credenciales de sandbox no funcionan en live. El cambio es solo de variables, el código es el mismo.
+
+\subsection{Cómo obtener las credenciales}
+\begin{enumerate}
+  \item Entrar a developer.paypal.com con la cuenta de PayPal.
+  \item Ir a Apps y credenciales, elegir Sandbox o Live y crear una app.
+  \item Copiar el Client ID y el Secret al archivo \texttt{.env} del servidor.
+  \item Reiniciar el servidor.
+\end{enumerate}
+\begin{lstlisting}
+sudo systemctl restart memory-honduras
+curl http://localhost:3000/api/paypal/config
+\end{lstlisting}
+La respuesta debe decir que está activo. Para probar en sandbox se paga con la cuenta compradora de prueba que crea PayPal.
+
+\section{Monitoreo}
+El monitoreo tiene tres niveles.
+\begin{description}
+  \item[Panel dentro de la app.] El administrador ve usuarios, partidas ganadas y perdidas, rendimiento por nivel, partidas de los últimos 7 días, ventas por producto y últimas compras.
+  \item[Alertas automáticas.] Cada vez que el panel se actualiza, el servidor revisa reglas simples: falta la clave de Gemini, un nivel donde se gana menos del 30\%, muchas derrotas seguidas, pagos rechazados en las últimas 24 horas y días sin partidas.
+  \item[Panel web.] En \ruta{/panel} del servidor hay una página con las mismas métricas, para verlas desde un navegador.
+\end{description}
+Del lado del sistema operativo se revisa con estos comandos.
+\begin{lstlisting}
+systemctl status memory-honduras ngrok-memory
+journalctl -u memory-honduras -n 50
+curl http://localhost:3000/api/salud
+\end{lstlisting}
+
+\section{Aplicación Flutter}
+\subsection{Pantallas principales}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\ttfamily}lX}
+\toprule
+\normalfont Archivo & \normalfont Qué hace \\
+\midrule
+login\_screen & Acceso, registro, modo administrador y bienvenida \\
+main\_shell & Barra de navegación: Jugar, Ranking, Tienda, Perfil y Admin \\
+levels\_screen & Elegir modo y nivel \\
+game\_screen & La partida, el puntaje y los datos curiosos \\
+ranking\_screen & Tabla de posiciones \\
+store\_screen & Tienda y últimas compras \\
+checkout\_screen & Pago con PayPal \\
+receipt\_screen & Recibo de la compra \\
+purchase\_history\_screen & Historial de pagos del jugador \\
+profile\_screen & Estadísticas, colección de cartas y cuenta \\
+settings\_screen & Sonido, vibración, avatar y contraseña \\
+admin\_screen & Métricas, jugadores y pagos del administrador \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Servicios}
+\texttt{api\_service} guarda el token y envía las peticiones. \texttt{auth\_service} maneja el registro, el inicio de sesión y el rol. \texttt{store\_service} trae productos, compras y la configuración de PayPal. \texttt{ai\_narrator} pide los datos curiosos y tiene un tiempo máximo de 4 segundos. \texttt{sound\_service} y \texttt{settings\_service} manejan el sonido y la vibración.
+
+\subsection{Dirección del servidor}
+La dirección de la API está en \texttt{lib/config/api\_config.dart}. Por defecto usa el enlace público de ngrok, pero se puede cambiar sin tocar el código.
+\begin{lstlisting}
+flutter run -d chrome --web-port 8080 --dart-define=API_URL=http://IP_DE_ROCKY:3000
+\end{lstlisting}
+
+\section{Instalación del servidor en Rocky Linux}
+\subsection{Requisitos}
+Rocky Linux con acceso por SSH, Node.js 20, MySQL 8 y Git.
+
+\subsection{Pasos}
+\begin{lstlisting}
+# 1. Descargar el proyecto
+git clone https://github.com/allison268/sistemas-abiertos-2-proyecto-final.git
+cd sistemas-abiertos-2-proyecto-final/servidor
+
+# 2. Instalar dependencias
+npm install
+
+# 3. Crear la base de datos y cargar los scripts en orden
+sudo mysql -e "CREATE DATABASE IF NOT EXISTS memory_honduras CHARACTER SET utf8mb4;"
+for f in sql/*.sql; do sudo mysql --force memory_honduras < "$f"; done
+
+# 4. Crear el archivo de configuracion
+cp .env.example .env
+nano .env
+
+# 5. Probar el servidor
+node server.js
+\end{lstlisting}
+Si el servidor queda escuchando en el puerto 3000, funciona. Se detiene con Control más C.
+
+\subsection{Crear la cuenta de administrador}
+Primero se registra una cuenta normal desde la app y luego se le da el rol de admin.
+\begin{lstlisting}
+sudo mysql memory_honduras -e "UPDATE usuarios SET rol='admin' WHERE nombre_usuario='TU_USUARIO';"
+\end{lstlisting}
+
+\subsection{Abrir el puerto}
+Para entrar desde otros dispositivos de la red local hay que abrir el puerto 3000 en el firewall.
+\begin{lstlisting}
+sudo firewall-cmd --permanent --add-port=3000/tcp
+sudo firewall-cmd --reload
+\end{lstlisting}
+
+\subsection{Que arranque solo}
+El script de la carpeta scripts crea dos servicios de systemd, uno para el servidor y otro para ngrok. Así todo se enciende solo cuando arranca Rocky y no hace falta dejar terminales abiertas.
+\begin{lstlisting}
+bash scripts/instalar_servicios.sh https://TU-DOMINIO.ngrok-free.dev
+\end{lstlisting}
+Antes hay que tener instalado ngrok con su token de autenticación. El script también copia ngrok a \texttt{/usr/local/bin}, porque SELinux no deja que systemd ejecute programas guardados en la carpeta personal.
+
+\subsection{Comandos de mantenimiento}
+\begin{lstlisting}
+sudo systemctl restart memory-honduras    # reiniciar el servidor
+systemctl status memory-honduras          # ver si esta encendido
+journalctl -u memory-honduras -n 30       # ultimos mensajes
+sudo mysqldump memory_honduras > respaldo.sql   # copia de seguridad
+\end{lstlisting}
+
+\subsection{Actualizar a una versión nueva}
+\begin{lstlisting}
+cd ~/sistemas-abiertos-2-proyecto-final
+git pull origin main
+cd servidor
+npm install
+sudo systemctl restart memory-honduras
+\end{lstlisting}
+Si la nueva versión trae un script SQL nuevo, se corre con el mismo comando del paso 3.
+
+\section{Generar el APK}
+En la computadora con Flutter instalado, dentro de la carpeta del proyecto:
+\begin{lstlisting}
+flutter pub get
+flutter build apk --release
+\end{lstlisting}
+El archivo queda en \texttt{build/app/outputs/flutter-apk/app-release.apk}. Para apuntar a otro servidor se agrega \texttt{--dart-define=API\_URL=https://DIRECCION}. El APK usa internet, y el permiso ya está declarado en el manifiesto de Android.
+
+\section{Problemas frecuentes}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5cm}X}
+\toprule
+Síntoma & Causa y solución \\
+\midrule
+La app dice que no conecta con el servidor & El servidor o ngrok están apagados, o la IP de Rocky cambió. Revisar con systemctl status y con hostname -I \\
+La tienda dice que los pagos no están disponibles & Faltan PAYPAL\_CLIENT\_ID o PAYPAL\_CLIENT\_SECRET en el .env. Agregarlos y reiniciar \\
+PayPal no regresa a la app & Falta una dirección pública con https. Poner PUBLIC\_URL en el .env con el enlace de ngrok \\
+Los datos curiosos son siempre los mismos & Falta GEMINI\_API\_KEY o Gemini está ocupado. Revisar los mensajes con journalctl \\
+No se puede eliminar un jugador & Tiene pagos registrados. Es a propósito, para proteger el historial \\
+El script SQL da error de tabla existente & Es normal si ya se corrió antes. Los scripts se pueden repetir, y la opción force sigue con los demás \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}

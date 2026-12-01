@@ -11,10 +11,11 @@ La app en Flutter solo muestra la interfaz. Los usuarios, las partidas, los punt
 - Registro e inicio de sesión con contraseña cifrada y sesión con token.
 - Ranking global y estadísticas por jugador, calculadas en el servidor.
 - Datos curiosos al encontrar cada pareja, generados por Gemini desde el servidor.
-- Tienda con pago simulado por tarjeta o PayPal: premium, insignia catracha, donación y diseño dorado de cartas. Solo se guarda una referencia y los últimos 4 dígitos.
+- Tienda con pago real por PayPal: premium, insignia catracha, donación y diseño dorado de cartas. El servidor verifica cada pago con PayPal antes de aprobarlo. Cada compra genera un recibo y queda en el historial de pagos del jugador.
+- Pantalla de bienvenida animada, mensaje de bienvenida al iniciar sesión y recuperación de contraseña con ayuda del administrador.
 - Animaciones en las cartas, confeti y serpentinas al ganar, efectos de sonido y vibración.
 - Configuración: sonido, vibración, icono de perfil, cambio de contraseña y acerca de.
-- Dos tipos de acceso. El jugador ve las cartas, la tienda y el ranking. El administrador además ve el panel del servidor con las métricas. El servidor rechaza las métricas a cualquier cuenta que no sea administrador.
+- Dos tipos de acceso. El jugador ve las cartas, la tienda y el ranking. El administrador además ve las métricas, la lista de jugadores (con contraseña temporal y eliminar usuario) y todos los pagos. El servidor rechaza esas rutas a cualquier cuenta que no sea administrador.
 
 ## Estructura
 
@@ -22,7 +23,8 @@ La app en Flutter solo muestra la interfaz. Los usuarios, las partidas, los punt
 lib/            App Flutter (pantallas, widgets, servicios y modelos)
 assets/sonidos/ Efectos de sonido
 servidor/       API Node.js + Express, scripts SQL y panel web
-servidor/sql/   Scripts de la base de datos, en orden del 01 al 06
+servidor/sql/   Scripts de la base de datos, en orden del 00 al 07
+manuales/       Manual de usuario y manual de aplicación (LaTeX, para Overleaf)
 ```
 
 ## Cómo correr el servidor (Rocky Linux)
@@ -63,8 +65,25 @@ flutter run -d chrome --web-port 8080 --dart-define=API_URL=http://IP_DEL_SERVID
 | `POST /api/partidas` | Guardar una partida |
 | `GET /api/ranking` | Ranking global |
 | `GET /api/simbolos`, `GET /api/departamentos` | Catálogos de cartas |
-| `GET /api/tienda/productos`, `POST /api/tienda/comprar` | Tienda |
-| `GET /api/metricas` | Métricas del servidor, solo administrador |
+| `GET /api/tienda/productos`, `GET /api/tienda/mis-compras` | Tienda y recibos |
+| `POST /api/paypal/crear-orden`, `GET /api/paypal/retorno` | Pago con PayPal |
+| `GET /api/metricas`, `GET /api/admin/usuarios`, `GET /api/admin/pagos` | Panel del administrador |
+| `DELETE /api/admin/usuarios/:id`, `POST /api/admin/usuarios/:id/contrasena-temporal` | Eliminar jugador y contraseña temporal |
+
+## Pago con PayPal
+
+En `servidor/.env` se pone `PAYPAL_MODE` (`sandbox` para pruebas, `live` para cobrar de verdad), `PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET`. Sin esas claves la tienda muestra que los pagos no están disponibles.
+
+## Que el servidor arranque solo
+
+```
+cd servidor
+bash scripts/instalar_servicios.sh https://TU-DOMINIO.ngrok-free.dev
+```
+
+## Manuales
+
+Están en la carpeta `manuales/`. Se suben a Overleaf como un proyecto y se compilan con pdfLaTeX. Las capturas de pantalla van en `manuales/imagenes/`.
 
 ## Equipo
 

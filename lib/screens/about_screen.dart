@@ -5,8 +5,8 @@ import '../widgets/ui_kit.dart';
 /// Integrantes del grupo. Edita esta lista para poner los nombres completos.
 const List<String> kTeamMembers = [
   'Yarely Hissell Hernández Vigil',
-  'Allison',
-  'Carlos',
+  'Allison Gisele Nuñez Aguilar',
+  'Carlos Roberto Martínez Santamaria',
 ];
 
 class AboutScreen extends StatelessWidget {

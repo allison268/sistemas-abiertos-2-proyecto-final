@@ -1,0 +1,198 @@
+\documentclass[12pt]{article}
+\input{preambulo}
+
+\begin{document}
+\portada{Manual de usuario}
+{\small\setlength{\parskip}{0pt}\tableofcontents}
+\newpage
+
+\section{Qué es Memory Honduras}
+Memory Honduras es un juego de memoria para celular. Tienes que voltear cartas y encontrar las parejas iguales. Las cartas llevan los símbolos patrios de Honduras o la forma de sus 18 departamentos, así que mientras juegas vas conociendo el país.
+
+Cada vez que encuentras una pareja, el juego te muestra un dato curioso sobre lo que encontraste. Esos datos los genera una inteligencia artificial, y por eso casi nunca se repiten.
+
+Hay dos tipos de cuenta. La cuenta de jugador sirve para jugar, comprar y ver tu progreso. La cuenta de administrador sirve para vigilar cómo va el juego, y se explica al final del manual.
+
+\section{Cómo instalar la aplicación}
+\subsection{En un celular Android}
+\begin{enumerate}
+  \item Copia el archivo \texttt{memory-honduras.apk} al celular. Puedes mandártelo por WhatsApp, correo o cable USB.
+  \item Ábrelo desde la carpeta de descargas.
+  \item Si el celular dice que bloqueó la instalación, toca Configuración y activa el permiso para instalar apps de esta fuente.
+  \item Toca Instalar y, cuando termine, toca Abrir.
+\end{enumerate}
+\captura{instalacion.png}{Pantalla de instalación del APK}
+
+\subsection{Requisitos}
+\begin{itemize}
+  \item Un celular con Android 7.0 o más nuevo.
+  \item Conexión a internet. El juego guarda tus partidas en un servidor, así que sin internet no puede entrar.
+  \item Para comprar, una cuenta de PayPal.
+\end{itemize}
+
+\section{Entrar al juego}
+\subsection{Pantalla de inicio}
+Al abrir la app aparece una animación corta con unas cartas que se voltean y forman parejas. Si quieres saltarla, toca la pantalla.
+\captura{splash.png}{Animación de inicio}
+
+\subsection{Crear una cuenta}
+\begin{enumerate}
+  \item En la pantalla de acceso toca la pestaña Registrarse.
+  \item Escribe un nombre de usuario de al menos 3 caracteres.
+  \item Escribe una contraseña de al menos 4 caracteres. Con el ojito puedes ver lo que escribes.
+  \item Toca Crear cuenta.
+\end{enumerate}
+Si te equivocas de pestaña, usa el botón de abajo que dice que ya tienes cuenta y vuelves a Iniciar sesión.
+\captura{registro.png}{Crear una cuenta}
+
+\subsection{Iniciar sesión}
+Escribe tu usuario y tu contraseña y toca Entrar. Al entrar sale un mensaje de bienvenida con confeti, y después el juego te lleva a la pantalla principal.
+\captura{bienvenida.png}{Mensaje de bienvenida}
+
+La primera vez que entras también ves una guía corta de cuatro pasos que explica cómo se juega. Después ya no vuelve a salir, pero la puedes consultar cuando quieras desde Perfil.
+
+\subsection{Si olvidaste tu contraseña}
+Toca el texto ¿Olvidaste tu contraseña? debajo de los campos. Por seguridad, la contraseña no se envía por correo. Quien administra el juego te genera una contraseña temporal, te la entrega y tú entras con ella. Después puedes cambiarla en Perfil, dentro de Configuración.
+
+\section{Moverte por la aplicación}
+Abajo hay una barra con cuatro opciones.
+\begin{description}
+  \item[Jugar] Elegir el modo y el nivel.
+  \item[Ranking] Ver quién tiene más puntos.
+  \item[Tienda] Comprar mejoras y ver tus compras.
+  \item[Perfil] Tus estadísticas, tu colección de cartas y la configuración.
+\end{description}
+\captura{menu.png}{Barra de navegación}
+
+\section{Cómo se juega}
+\subsection{Elegir el modo}
+En la pantalla Jugar tienes dos modos. En Símbolos patrios las cartas llevan los símbolos de Honduras. En Departamentos las cartas tienen la forma de cada departamento. Arriba verás una vista previa de seis cartas del modo que elegiste.
+\captura{modos.png}{Selector de modo con vista previa}
+
+\subsection{Los niveles}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Nivel & Dificultad & Parejas & Tiempo \\
+\midrule
+Nivel 1 & Fácil & 4 & 60 segundos \\
+Nivel 2 & Intermedio & 8 & 60 segundos \\
+Nivel 3 & Difícil & 13 & 60 segundos \\
+\bottomrule
+\end{tabular}
+\end{center}
+Empiezas con el Nivel 1. Cada nivel que ganas desbloquea el siguiente.
+
+\subsection{Durante la partida}
+\begin{enumerate}
+  \item Toca una carta para voltearla y luego toca otra.
+  \item Si son iguales, se quedan descubiertas y aparece un dato curioso.
+  \item Si son distintas, se vuelven a tapar. Trata de recordar dónde estaba cada una.
+  \item Ganas cuando encuentras todas las parejas antes de que se acabe el tiempo.
+\end{enumerate}
+Arriba ves el tiempo que queda y tus puntos. Cuando faltan 10 segundos o menos, el contador cambia de color para avisarte.
+\captura{partida.png}{Una partida en juego}
+
+\subsection{Cómo se calculan los puntos}
+\begin{itemize}
+  \item Cada pareja encontrada vale 100 puntos.
+  \item Cada segundo que te sobra suma 5 puntos.
+  \item Cada movimiento de más, por encima del número de parejas, resta 5 puntos.
+\end{itemize}
+Si pierdes, el puntaje de esa partida es cero. Lo mejor es jugar rápido y con pocos errores.
+\captura{victoria.png}{Pantalla de victoria con consejo de la inteligencia artificial}
+
+Al ganar, el juego te da un consejo corto para mejorar tu siguiente partida. Cae confeti y suenan los efectos, que puedes apagar en la configuración.
+
+\section{Ranking}
+En Ranking aparecen los 20 mejores jugadores. Se suma el mejor puntaje que cada persona ha conseguido en cada nivel, y puedes filtrar por nivel. Para subir de puesto, mejora tu marca en los niveles que ya ganaste.
+\captura{ranking.png}{Tabla de posiciones}
+
+\section{Tienda}
+\subsection{Qué puedes comprar}
+\begin{center}
+\begin{tabularx}{\textwidth}{lXr}
+\toprule
+Producto & Qué hace & Precio \\
+\midrule
+Memory Premium & Insignia dorada junto a tu nombre y apoyo al desarrollo del juego & L 99.00 \\
+Insignia Catracho & Insignia con los colores de la bandera en tu perfil & L 29.00 \\
+Apoyo a la educación & Donación para llevar el juego a más escuelas. Se puede repetir & L 25.00 \\
+Cartas Doradas & Reverso dorado, marco brillante y efectos especiales & L 79.00 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\captura{tienda.png}{Pantalla de la tienda}
+
+\subsection{Cómo pagar con PayPal}
+El pago se hace con PayPal. PayPal cobra en dólares, así que la app convierte el precio en lempiras a dólares con una tasa fija y te muestra el total antes de pagar.
+\begin{enumerate}
+  \item En la Tienda, toca el producto que quieres.
+  \item Revisa el resumen y toca el botón de pagar.
+  \item Se abre una pestaña de PayPal. Inicia sesión y confirma el pago.
+  \item Regresa a la app. La pantalla dice que está esperando el pago y se actualiza sola cuando PayPal lo confirma. Si no se abrió la pestaña, toca Abrir PayPal.
+  \item Cuando el pago se aprueba aparece tu recibo.
+\end{enumerate}
+Si cambias de idea, toca Cancelar y no se te cobra nada.
+\captura{pago.png}{Pantalla de pago}
+
+\subsection{El recibo}
+El recibo muestra el número, el producto, el monto en lempiras y en dólares, la fecha y la referencia de PayPal. Con el botón Copiar comprobante lo puedes pegar en un mensaje y mandarlo.
+\captura{recibo.png}{Recibo de una compra}
+
+\subsection{Historial de pagos}
+En la Tienda, toca el icono del historial o la opción Ver historial completo. Ahí están todas tus compras con el total gastado. Si tocas una compra, se abre su recibo.
+\captura{historial.png}{Historial de pagos}
+
+\section{Perfil y configuración}
+En Perfil ves tu avatar, tus insignias y tus estadísticas: partidas jugadas, ganadas y tu mejor puntaje. Más abajo está tu colección de cartas, donde puedes cambiar entre Departamentos y Símbolos patrios para ver el arte de cada carta.
+\captura{perfil.png}{Pantalla de perfil}
+
+En Mi cuenta encuentras:
+\begin{itemize}
+  \item \textbf{Historial de pagos}, con tus recibos.
+  \item \textbf{Cómo se juega}, la guía de cuatro pasos.
+  \item \textbf{Configuración}, donde activas o apagas el sonido y la vibración, cambias tu icono de perfil y cambias tu contraseña.
+  \item \textbf{Cerrar sesión}, para salir de tu cuenta.
+\end{itemize}
+\captura{configuracion.png}{Configuración}
+
+Para cambiar la contraseña toca Cambiar contraseña, escribe la actual y la nueva, y toca Guardar.
+
+\section{Guía para el administrador}
+Esta parte es solo para quien administra el juego. Para entrar, ve a la pantalla de acceso, toca la pestaña Administrador e inicia sesión con una cuenta de administrador. Si lo intentas con una cuenta de jugador, la app no te deja pasar. Para volver, toca Volver al inicio.
+\captura{admin_login.png}{Acceso de administrador}
+
+Dentro hay tres pestañas.
+\subsection{Métricas}
+Muestra cuántos usuarios hay, cuántas partidas se han jugado y cuántas se ganaron o se perdieron, el rendimiento de cada nivel, las partidas de los últimos 7 días y las ventas. También salen alertas, por ejemplo cuando un nivel parece demasiado difícil o cuando PayPal rechazó pagos. Abajo hay un asistente de inteligencia artificial al que puedes hacerle preguntas sobre los datos, como cuál nivel es el más difícil.
+\captura{admin_metricas.png}{Pestaña de métricas}
+
+\subsection{Jugadores}
+Lista a todos los usuarios con sus partidas y su mejor puntaje. Cada jugador tiene un menú de tres puntos con dos acciones.
+\begin{itemize}
+  \item \textbf{Contraseña temporal.} Crea una contraseña nueva para un jugador que olvidó la suya. Se muestra una sola vez, así que cópiala y entrégasela. La anterior deja de funcionar.
+  \item \textbf{Eliminar usuario.} Borra al jugador y sus partidas. No se puede eliminar a un administrador, ni tu propia cuenta, ni a un jugador que ya tenga pagos, para no perder el historial.
+\end{itemize}
+\captura{admin_jugadores.png}{Pestaña de jugadores}
+
+\subsection{Pagos}
+Muestra todos los pagos de todos los jugadores, con el total cobrado en lempiras y en dólares. Los pagos hechos con PayPal llevan el sello verde. Las compras de práctica de antes aparecen aparte, con un icono de recibo gris.
+\captura{admin_pagos.png}{Pestaña de pagos}
+
+\section{Problemas comunes}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.8cm}X}
+\toprule
+Qué pasa & Qué hacer \\
+\midrule
+Dice que no hay conexión con el servidor & Revisa que el celular tenga internet. Si sigue igual, avisa al administrador porque el servidor puede estar apagado. \\
+La tienda dice que los pagos no están disponibles & PayPal todavía no está configurado en el servidor. Avisa al administrador. \\
+Pagué y no aparece el recibo & Espera unos segundos en la pantalla de espera. Si no sale, entra a Historial de pagos y refresca. \\
+Olvidé mi contraseña & Pide al administrador una contraseña temporal. \\
+No suena nada & Revisa que el sonido esté activo en Configuración y que el volumen del celular esté arriba. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}
