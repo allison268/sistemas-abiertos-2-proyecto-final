@@ -18,6 +18,10 @@ class GameCard extends StatefulWidget {
   final bool shake;
   final int entranceDelay;
 
+  /// true cuando el jugador gana: las cartas brincan una tras otra.
+  final bool celebrate;
+  final int celebrateDelay;
+
   const GameCard({
     super.key,
     required this.symbol,
@@ -28,6 +32,8 @@ class GameCard extends StatefulWidget {
     this.gold = false,
     this.shake = false,
     this.entranceDelay = 0,
+    this.celebrate = false,
+    this.celebrateDelay = 0,
   });
 
   @override
@@ -39,6 +45,7 @@ class _GameCardState extends State<GameCard> with TickerProviderStateMixin {
   late final AnimationController _pop;
   late final AnimationController _shake;
   late final AnimationController _enter;
+  late final AnimationController _jump;
   late final Animation<double> _flipCurve;
   bool _hover = false;
 
@@ -69,6 +76,10 @@ class _GameCardState extends State<GameCard> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(milliseconds: 520),
     );
+    _jump = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 620),
+    );
     Future.delayed(Duration(milliseconds: widget.entranceDelay), () {
       if (mounted) _enter.forward();
     });
@@ -91,6 +102,11 @@ class _GameCardState extends State<GameCard> with TickerProviderStateMixin {
     if (!oldWidget.shake && widget.shake) {
       _shake.forward(from: 0);
     }
+    if (!oldWidget.celebrate && widget.celebrate) {
+      Future.delayed(Duration(milliseconds: widget.celebrateDelay), () {
+        if (mounted && widget.celebrate) _jump.repeat();
+      });
+    }
   }
 
   @override
@@ -99,6 +115,7 @@ class _GameCardState extends State<GameCard> with TickerProviderStateMixin {
     _pop.dispose();
     _shake.dispose();
     _enter.dispose();
+    _jump.dispose();
     super.dispose();
   }
 
@@ -117,7 +134,7 @@ class _GameCardState extends State<GameCard> with TickerProviderStateMixin {
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           child: AnimatedBuilder(
-            animation: Listenable.merge([_flipCurve, _pop, _shake, _enter]),
+            animation: Listenable.merge([_flipCurve, _pop, _shake, _enter, _jump]),
             builder: (context, child) {
               final enter = Curves.easeOutBack.transform(_enter.value);
               final pop = 1 + 0.16 * math.sin(_pop.value * math.pi);
@@ -125,6 +142,10 @@ class _GameCardState extends State<GameCard> with TickerProviderStateMixin {
                   math.sin(_shake.value * math.pi * 5) *
                   8 *
                   (1 - _shake.value);
+              // Brinco de victoria: sube y baja, con un pequeño estirón.
+              final hop = math.sin(_jump.value * math.pi);
+              final jumpY = -hop * widget.size * 0.32;
+              final stretch = 1 + 0.06 * hop;
               final angle = _flipCurve.value * math.pi;
               final showFront = _flipCurve.value > 0.5;
               final transform = Matrix4.identity()
@@ -133,9 +154,9 @@ class _GameCardState extends State<GameCard> with TickerProviderStateMixin {
               return Opacity(
                 opacity: _enter.value.clamp(0.0, 1.0),
                 child: Transform.translate(
-                  offset: Offset(dx, 0),
+                  offset: Offset(dx, jumpY),
                   child: Transform.scale(
-                    scale: enter * pop,
+                    scale: enter * pop * stretch,
                     child: SizedBox(
                       width: widget.size,
                       height: widget.size,

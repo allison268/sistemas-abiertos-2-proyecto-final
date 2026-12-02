@@ -80,6 +80,7 @@ class _AdminPaymentsTabState extends State<AdminPaymentsTab> {
     final totalUsd = (d['totalDolares'] as num?)?.toDouble() ?? 0;
     final nPaypal = (d['cantidadPaypal'] as num?)?.toInt() ?? 0;
     final nPractica = (d['cantidadPractica'] as num?)?.toInt() ?? 0;
+    final nPrueba = (d['cantidadPrueba'] as num?)?.toInt() ?? 0;
     final pagos = ((d['pagos'] as List?) ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
@@ -143,10 +144,14 @@ class _AdminPaymentsTabState extends State<AdminPaymentsTab> {
               ],
             ),
           ),
-          if (nPractica > 0) ...[
+          if (nPractica + nPrueba > 0) ...[
             const SizedBox(height: 10),
             Text(
-              '$nPractica compras de práctica anteriores no cuentan en el total.',
+              [
+                if (nPrueba > 0) '$nPrueba pagos del sandbox de PayPal',
+                if (nPractica > 0) '$nPractica compras de práctica',
+              ].join(' y ') +
+                  ' no cuentan en el total, porque no fueron dinero real.',
               style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
             ),
           ],
@@ -169,7 +174,10 @@ class _AdminPaymentsTabState extends State<AdminPaymentsTab> {
   }
 
   Widget _tile(Map<String, dynamic> p) {
-    final practica = p['origen'] == 'practica';
+    final origen = p['origen'];
+    final practica = origen == 'practica';
+    final prueba = origen == 'prueba';
+    final noReal = practica || prueba;
     final usd = (p['usd'] as num?)?.toDouble();
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -177,8 +185,8 @@ class _AdminPaymentsTabState extends State<AdminPaymentsTab> {
         child: Row(
           children: [
             Icon(
-              practica ? Icons.receipt_long_outlined : Icons.verified_rounded,
-              color: practica ? AppColors.muted : AppColors.success,
+              noReal ? Icons.receipt_long_outlined : Icons.verified_rounded,
+              color: noReal ? AppColors.muted : AppColors.success,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -197,7 +205,7 @@ class _AdminPaymentsTabState extends State<AdminPaymentsTab> {
                     style: const TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
                   Text(
-                    '${p['numero']} · ${practica ? 'Compra anterior de práctica' : 'PayPal ${p['referencia']}'}',
+                    '${p['numero']} · ${practica ? 'Compra anterior de práctica' : prueba ? 'Prueba en sandbox · ${p['referencia']}' : 'PayPal ${p['referencia']}'}',
                     style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
                   ),
                 ],

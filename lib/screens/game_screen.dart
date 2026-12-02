@@ -42,6 +42,10 @@ class _GameScreenState extends State<GameScreen> {
   late int _timeLeft;
   Timer? _timer;
   bool _finished = false;
+
+  /// El cuadro de resultado sale un momento después de ganar, para que se vea
+  /// la celebración de las cartas.
+  bool _showResult = false;
   bool _won = false;
   int _score = 0;
 
@@ -221,9 +225,17 @@ class _GameScreenState extends State<GameScreen> {
     setState(() {
       _finished = true;
       _won = win;
+      _showResult = !win;
       _tip = null;
       _tipLoading = true;
     });
+    if (win) {
+      Future.delayed(const Duration(milliseconds: 2300), () {
+        if (mounted && round == _round && _finished) {
+          setState(() => _showResult = true);
+        }
+      });
+    }
   }
 
   /// Pide al servidor Rocky un consejo personal según las últimas partidas.
@@ -271,6 +283,7 @@ class _GameScreenState extends State<GameScreen> {
       _firstIndex = null;
       _processing = false;
       _finished = false;
+      _showResult = false;
       _won = false;
       _score = 0;
       _showFact = false;
@@ -353,7 +366,8 @@ class _GameScreenState extends State<GameScreen> {
                     ),
                   ),
                 ),
-              if (_finished) Positioned.fill(child: _buildResultOverlay()),
+              if (_finished && _showResult)
+                Positioned.fill(child: _buildResultOverlay()),
               if (_finished && _won)
                 Positioned.fill(child: Confetti(key: ValueKey('confeti-$_round'))),
             ],
@@ -478,6 +492,8 @@ class _GameScreenState extends State<GameScreen> {
                   gold: _gold,
                   shake: _wrong.contains(index),
                   entranceDelay: min(index * 35, 700),
+                  celebrate: _finished && _won,
+                  celebrateDelay: min(index * 70, 900),
                   symbol: _deck[index],
                   isFlipped: _flipped[index],
                   isMatched: _matched[index],

@@ -269,6 +269,11 @@ class _ServerStatsScreenState extends State<ServerStatsScreen> {
                     _row('Node.js', '${srv['node'] ?? '-'}'),
                     _row('Encendido hace', _dur(_n(srv['encendidoSeg']))),
                     _row('API activa hace', _dur(_n(srv['apiActivaSeg']))),
+                    _row(
+                      'Disco libre',
+                      '${srv['discoLibreGB'] ?? 0} de ${srv['discoTotalGB'] ?? 0} GB',
+                    ),
+                    _row('Base de datos', '${_n(srv['baseDatosMs'])} ms'),
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerLeft,

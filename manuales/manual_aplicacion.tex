@@ -232,8 +232,8 @@ La respuesta debe decir que está activo. Para probar en sandbox se paga con la 
 \section{Monitoreo}
 El monitoreo tiene tres niveles.
 \begin{description}
-  \item[Panel dentro de la app.] El administrador ve usuarios, partidas ganadas y perdidas, rendimiento por nivel, partidas de los últimos 7 días, ventas por producto y últimas compras.
-  \item[Alertas automáticas.] Cada vez que el panel se actualiza, el servidor revisa reglas simples: falta la clave de Gemini, un nivel donde se gana menos del 30\%, muchas derrotas seguidas, pagos rechazados en las últimas 24 horas y días sin partidas.
+  \item[Panel dentro de la app.] El administrador ve usuarios, partidas ganadas y perdidas, rendimiento por nivel, partidas de los últimos 7 días, ventas por producto y últimas compras. También ve el estado del servidor: sistema operativo, procesadores, carga del CPU, memoria, espacio libre en disco, tiempo de respuesta de la base de datos y cuánto tiempo lleva encendido el equipo y la API. La pantalla se actualiza sola cada 5 segundos.
+  \item[Alertas automáticas.] Cada vez que el panel se actualiza, el servidor revisa reglas simples: falta la clave de Gemini, CPU muy ocupado, disco casi lleno, base de datos lenta, un nivel donde se gana menos del 30\%, muchas derrotas seguidas, pagos rechazados en las últimas 24 horas y días sin partidas.
   \item[Panel web.] En \ruta{/panel} del servidor hay una página con las mismas métricas, para verlas desde un navegador.
 \end{description}
 Del lado del sistema operativo se revisa con estos comandos.

@@ -654,9 +654,10 @@ app.post('/api/paypal/crear-orden', auth, ah(async (req, res) => {
     return res.status(502).json({ mensaje: 'PayPal no pudo crear el pago, intenta de nuevo' });
   }
   await pool.execute(
-    `INSERT INTO pagos_paypal (id_orden, id_usuario, id_producto, metodo, monto_hnl, monto_usd)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [orden.data.id, req.user.id, p.id_producto, metodo, p.precio, montoUsd]
+    `INSERT INTO pagos_paypal (id_orden, id_usuario, id_producto, metodo, monto_hnl, monto_usd, modo)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [orden.data.id, req.user.id, p.id_producto, metodo, p.precio, montoUsd,
+     process.env.PAYPAL_MODE === 'live' ? 'live' : 'sandbox']
   );
   res.status(201).json({
     orden: orden.data.id,
@@ -855,17 +856,17 @@ app.post('/api/admin/usuarios/:id/contrasena-temporal', auth, soloAdmin, ah(asyn
 }));
 
 // ---------- Todos los pagos (solo administrador) ----------
-// "origen" es paypal cuando el cobro pasó por una orden de PayPal, y practica
-// cuando es una compra del pago simulado de antes.
+// "origen" es paypal cuando el cobro fue dinero real, prueba cuando pasó por el
+// sandbox de PayPal, y practica cuando es una compra del pago simulado de antes.
 app.get('/api/admin/pagos', auth, soloAdmin, ah(async (req, res) => {
   const [filas] = await pool.query(
     `SELECT c.id_compra, u.nombre_usuario, p.nombre, c.monto, c.metodo, c.referencia,
             DATE_FORMAT(c.fecha_compra, '%Y-%m-%d %H:%i') AS fecha,
-            pp.monto_usd, pp.id_orden
+            pp.monto_usd, pp.id_orden, pp.modo AS modo_pago
        FROM compras c
        JOIN usuarios u ON u.id_usuario = c.id_usuario
        JOIN productos p ON p.id_producto = c.id_producto
-       LEFT JOIN pagos_paypal pp ON pp.referencia = c.referencia
+       LEFT JOIN pagos_paypal pp ON pp.referencia = c.referencia AND pp.id_usuario = c.id_usuario
       WHERE c.estado = 'aprobada'
       ORDER BY c.id_compra DESC
       LIMIT 300`
@@ -879,7 +880,8 @@ app.get('/api/admin/pagos', auth, soloAdmin, ah(async (req, res) => {
     metodo: f.metodo,
     referencia: f.referencia,
     orden: f.id_orden || null,
-    origen: f.id_orden ? 'paypal' : 'practica',
+    // paypal = dinero real; prueba = orden del sandbox; practica = pago simulado de antes.
+    origen: !f.id_orden ? 'practica' : (f.modo_pago === 'live' ? 'paypal' : 'prueba'),
     fecha: f.fecha,
   }));
   const reales = pagos.filter((x) => x.origen === 'paypal');
@@ -888,7 +890,8 @@ app.get('/api/admin/pagos', auth, soloAdmin, ah(async (req, res) => {
     totalLempiras: reales.reduce((a, x) => a + x.monto, 0),
     totalDolares: reales.reduce((a, x) => a + (x.usd || 0), 0),
     cantidadPaypal: reales.length,
-    cantidadPractica: pagos.length - reales.length,
+    cantidadPractica: pagos.filter((x) => x.origen === 'practica').length,
+    cantidadPrueba: pagos.filter((x) => x.origen === 'prueba').length,
     pagos,
   });
 }));
@@ -931,23 +934,43 @@ async function obtenerMetricas() {
       WHERE fecha_registro >= CURDATE() - INTERVAL 6 DAY
       GROUP BY dia ORDER BY dia`
   );
-  const [[v]] = await pool.query(
-    `SELECT COUNT(*) AS total, COALESCE(SUM(monto), 0) AS ingresos
-       FROM compras WHERE estado = 'aprobada'`
-  );
-  const [ventasProd] = await pool.query(
-    `SELECT p.nombre, COUNT(c.id_compra) AS cantidad, COALESCE(SUM(c.monto), 0) AS ingresos
-       FROM productos p LEFT JOIN compras c ON c.id_producto = p.id_producto AND c.estado = 'aprobada'
-      GROUP BY p.id_producto, p.nombre ORDER BY p.id_producto`
-  );
-  const [ventasRec] = await pool.query(
-    `SELECT u.nombre_usuario AS usuario, p.nombre AS producto, c.monto, c.metodo,
-            DATE_FORMAT(c.fecha_compra, '%d/%m %H:%i') AS fecha
-       FROM compras c
-       JOIN usuarios u ON u.id_usuario = c.id_usuario
-       JOIN productos p ON p.id_producto = c.id_producto
-      WHERE c.estado = 'aprobada' ORDER BY c.id_compra DESC LIMIT 5`
-  );
+  // Las ventas y los ingresos cuentan solo cobros reales (PayPal en modo live).
+  // Las compras de práctica y las del sandbox se ven en la pestaña Pagos, pero no suman.
+  const REAL = `EXISTS (SELECT 1 FROM pagos_paypal pp
+                         WHERE pp.referencia = c.referencia AND pp.id_usuario = c.id_usuario
+                           AND pp.modo = 'live' AND pp.estado = 'completada')`;
+  let v = { total: 0, ingresos: 0 };
+  let ventasProd = [];
+  try {
+    [[v]] = await pool.query(
+      `SELECT COUNT(*) AS total, COALESCE(SUM(c.monto), 0) AS ingresos
+         FROM compras c WHERE c.estado = 'aprobada' AND ${REAL}`
+    );
+    [ventasProd] = await pool.query(
+      `SELECT p.nombre, COUNT(c.id_compra) AS cantidad, COALESCE(SUM(c.monto), 0) AS ingresos
+         FROM productos p
+         LEFT JOIN compras c ON c.id_producto = p.id_producto AND c.estado = 'aprobada' AND ${REAL}
+        GROUP BY p.id_producto, p.nombre ORDER BY p.id_producto`
+    );
+  } catch (e) {
+    // Si todavía falta correr 08_modo_pago.sql, se muestra en cero en vez de fallar.
+    if (!['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(e.code)) throw e;
+    const [prods] = await pool.query('SELECT nombre FROM productos ORDER BY id_producto');
+    ventasProd = prods.map((x) => ({ nombre: x.nombre, cantidad: 0, ingresos: 0 }));
+  }
+  let ventasRec = [];
+  try {
+    [ventasRec] = await pool.query(
+      `SELECT u.nombre_usuario AS usuario, p.nombre AS producto, c.monto, c.metodo,
+              DATE_FORMAT(c.fecha_compra, '%d/%m %H:%i') AS fecha
+         FROM compras c
+         JOIN usuarios u ON u.id_usuario = c.id_usuario
+         JOIN productos p ON p.id_producto = c.id_producto
+        WHERE c.estado = 'aprobada' AND ${REAL} ORDER BY c.id_compra DESC LIMIT 5`
+    );
+  } catch (e) {
+    if (!['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(e.code)) throw e;
+  }
   const [porModo] = await pool.query(
     `SELECT modo, COUNT(*) AS jugadas, COALESCE(SUM(resultado = 'ganada'), 0) AS ganadas
        FROM partidas GROUP BY modo`
@@ -963,6 +986,18 @@ async function obtenerMetricas() {
     );
     pagosFallidos = Number(pf.total || 0);
   } catch (_) { /* la tabla de PayPal aún no existe */ }
+  // Espacio en disco y tiempo de respuesta de la base de datos.
+  let disco = { totalGB: 0, libreGB: 0 };
+  try {
+    const st = await require('fs').promises.statfs('/');
+    disco = {
+      totalGB: Number(((st.blocks * st.bsize) / 1073741824).toFixed(1)),
+      libreGB: Number(((st.bavail * st.bsize) / 1073741824).toFixed(1)),
+    };
+  } catch (_) { /* statfs no disponible */ }
+  const t0 = Date.now();
+  await pool.query('SELECT 1');
+  const dbMs = Date.now() - t0;
   const totalMB = Math.round(os.totalmem() / 1048576);
   const libreMB = Math.round(os.freemem() / 1048576);
   const n = (v) => Number(v || 0);
@@ -1000,6 +1035,9 @@ async function obtenerMetricas() {
       memoriaLibreMB: libreMB,
       encendidoSeg: Math.round(os.uptime()),
       apiActivaSeg: Math.round(process.uptime()),
+      discoTotalGB: disco.totalGB,
+      discoLibreGB: disco.libreGB,
+      baseDatosMs: dbMs,
       iaConfigurada: iaConfigurada(),
     },
     generado: new Date().toISOString(),
@@ -1031,6 +1069,20 @@ function calcularAlertas(m, { ultimas, pagosFallidos }) {
       nivel: 'alta',
       titulo: 'Procesador muy ocupado',
       detalle: `La carga del CPU es ${s.cargaCpu} y el servidor tiene ${s.cpus} procesadores.`,
+    });
+  }
+  if (s.discoTotalGB > 0 && s.discoLibreGB / s.discoTotalGB < 0.1) {
+    alertas.push({
+      nivel: 'alta',
+      titulo: 'Disco casi lleno',
+      detalle: `Quedan ${s.discoLibreGB} GB libres de ${s.discoTotalGB} GB.`,
+    });
+  }
+  if (s.baseDatosMs > 500) {
+    alertas.push({
+      nivel: 'media',
+      titulo: 'La base de datos responde lento',
+      detalle: `Una consulta de prueba tardó ${s.baseDatosMs} ms.`,
     });
   }
   if (!s.iaConfigurada) {

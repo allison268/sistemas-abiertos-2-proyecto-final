@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'confetti.dart';
 import 'ui_kit.dart';
 
-/// Mensaje de bienvenida que se muestra al entrar: colorido y breve, con
-/// confeti y los colores de la bandera de Honduras.
+/// Mensaje de bienvenida que se muestra al entrar: colorido y breve, con los
+/// colores de la bandera de Honduras.
 class WelcomeOverlay extends StatefulWidget {
   final String name;
 
@@ -75,7 +74,6 @@ class _WelcomeOverlayState extends State<WelcomeOverlay>
         decoration: const BoxDecoration(gradient: AppColors.hero),
         child: Stack(
           children: [
-            const Positioned.fill(child: Confetti()),
             Center(
               child: Padding(
                 padding: const EdgeInsets.all(28),
