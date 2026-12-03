@@ -13,7 +13,7 @@ class ApiConfig {
     // presionar Run en Android Studio o al crear el APK, la app ya se conecta
     // sin escribir nada más. Para usar otro servidor:
     // --dart-define=API_URL=http://IP:3000
-    defaultValue: 'https://little-regain-coyness.ngrok-free.dev',
+    defaultValue: 'https://frisk-profound-heaving.ngrok-free.dev',
   );
 
   static String get baseUrl =>
